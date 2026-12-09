@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api=  axios.create({
-    baseURL: "http://localhost:8080"
+    baseURL: import.meta.env.VITE_API_BASE_URL,
 });
 
 let isRefreshing = false;
@@ -98,7 +98,7 @@ api.interceptors.response.use(
         try {
 
             const response = await axios.post(
-                "http://localhost:8080/auth/refresh",
+                `${import.meta.env.VITE_API_BASE_URL}/auth/refresh`,
                 {
                     refreshToken: refreshToken,
                 }
