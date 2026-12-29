@@ -1,0 +1,41 @@
+
+.app-notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 280px;
+  max-width: 420px;
+  padding: 15px 18px;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  border-left: 4px solid #dc3545;
+  font-size: 14px;
+}
+
+.app-notification.error {
+  border-left-color: #dc3545;
+}
+
+.app-notification.success {
+  border-left-color: #198754;
+}
+
+.notification-icon {
+  color: #dc3545;
+  font-size: 20px;
+}
+
+.app-notification button {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+  color: #666;
+}

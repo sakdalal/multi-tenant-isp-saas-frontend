@@ -1,145 +1,177 @@
+
 import { useState, useEffect } from "react";
-
 import { getCustomers, deleteCustomer } from "../../services/customerServices";
-
 import { useNavigate } from "react-router-dom";
-
+import Notification from "../../components/common/Notification";
+import useNotification from "../../hooks/useNotification";
 import "./Customer.css";
 
 function CustomerPage() {
-  const [customers, setCustomers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [search,setSearch] = useState("");
-  const navigate= useNavigate();
+    const [customers, setCustomers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [search, setSearch] = useState("");
 
-  const filteredCustomers= customers.filter((customer)=>
-        customer.name
-        .toLowerCase()
-        .includes(search.toLowerCase())
-  );
+    const navigate = useNavigate();
+    const role = localStorage.getItem("role");
+    const isEmployee = role === "EMPLOYEE";
 
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
+    const {
+        notification,
+        showNotification,
+        closeNotification
+    } = useNotification();
 
-  const fetchCustomers = async () => {
-    try {
-      setLoading(true);
-      const data = await getCustomers();
-      setCustomers(data.content);
-      console.log(data.content);
-    } catch (error) {
-      console.error(error);
-      setError("Failed to load Customers");
-    } finally {
-      setLoading(false);
-    }
-  };
+    const filteredCustomers = customers.filter((customer) =>
+        customer.name.toLowerCase().includes(search.toLowerCase())
+    );
 
-  const handleDelete = async (id)=>{
+    useEffect(() => {
+        fetchCustomers();
+    }, []);
 
-    const confirmed= window.confirm("Are you sure you want to delete this customer?");
+    const fetchCustomers = async () => {
+        try {
+            setLoading(true);
+            const data = await getCustomers();
+            setCustomers(data.content);
+        } catch (error) {
+            console.error(error);
+            setError("Failed to load Customers");
+        } finally {
+            setLoading(false);
+        }
+    };
 
-    if(!confirmed){
-      return;
-    }
+    const handleRestrictedAction = () => {
+        if (isEmployee) {
+            showNotification(
+                "Employee not authorized to perform this action."
+            );
+            return true;
+        }
+        return false;
+    };
 
-    try{
-      await deleteCustomer(id);
+    const handleDelete = async (id) => {
+        if (handleRestrictedAction()) return;
 
-      setCustomers((previous)=> 
-        previous.filter((customer)=>
-          customer.id!==id
-        )
-      );
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this customer?"
+        );
 
-    }catch (error){
-      console.error(error);
-    }
+        if (!confirmed) return;
 
-  };
+        try {
+            await deleteCustomer(id);
+            setCustomers((previous) =>
+                previous.filter((customer) => customer.id !== id)
+            );
+        } catch (error) {
+            console.error(error);
+        }
+    };
 
-  if (loading) {
-    return <p>Loading customers</p>;
-  }
+    if (loading) return <p>Loading customers</p>;
+    if (error) return <p>{error}</p>;
 
-  if (error) {
-    return <p>{error}</p>;
-  }
+    return (
+        <div className="customer-page">
 
-  return (
-    <div className="customer-page">
-      <h1>Customers</h1>
-      <div className="customer-actions">
-      <button 
-        className="add-customer-button"
-        onClick={()=> navigate("/customers/new")}>+ Add Customer</button>
-      <input
-        className="customer-search"
-        type="text"
-        placeholder="Search Customers..."
-        value={search}
-        onChange={(event)=>setSearch(event.target.value)}
-      />
-      </div>
+            <Notification
+                message={notification?.message}
+                type={notification?.type}
+                onClose={closeNotification}
+            />
 
+            <h1>Customers</h1>
 
-      <div className="customer-table-card">
-      <table className="customer-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Phone</th>
-            <th>Address</th>
-            <th>Plan</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
+            <div className="customer-actions">
 
-        <tbody>
+                <button
+                    className="add-customer-button"
+                    onClick={() => {
+                        if (handleRestrictedAction()) return;
+                        navigate("/customers/new");
+                    }}
+                >
+                    + Add Customer
+                </button>
 
-          {filteredCustomers.length===0 ?(
-            <tr>
-              <td colSpan="6">
-                No Customers found</td>
-            </tr>
+                <input
+                    className="customer-search"
+                    type="text"
+                    placeholder="Search Customers..."
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                />
 
-          ):(filteredCustomers.map((customer) => (
-            <tr key={customer.id}>
-              <td>{customer.name}</td>
+            </div>
 
-              <td>{customer.email}</td>
+            <div className="customer-table-card">
+                <table className="customer-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Address</th>
+                            <th>Plan</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
 
-              <td>{customer.phone}</td>
+                    <tbody>
+                        {filteredCustomers.length === 0 ? (
+                            <tr>
+                                <td colSpan="6">No Customers found</td>
+                            </tr>
+                        ) : (
+                            filteredCustomers.map((customer) => (
+                                <tr key={customer.id}>
+                                    <td>{customer.name}</td>
+                                    <td>{customer.email}</td>
+                                    <td>{customer.phone}</td>
+                                    <td>{customer.address}</td>
+                                    <td>{customer.currentPlan}</td>
 
-              <td>{customer.address}</td>
+                                    <td>
+                                        <div className="customer-table-actions">
+                                            <button
+                                                className="customer-view-button"
+                                                onClick={() =>
+                                                    navigate(`/customers/${customer.id}`)
+                                                }
+                                            >
+                                                View
+                                            </button>
 
-              <td>{customer.currentPlan}</td>
+                                            <button
+                                                className="customer-edit-button"
+                                                onClick={() => {
+                                                    if (handleRestrictedAction()) return;
+                                                    navigate(`/customers/${customer.id}/edit`);
+                                                }}
+                                            >
+                                                Edit
+                                            </button>
 
-              <div className="customer-table-actions">
-              <td>
-                <button 
-                  className="customer-view-button"
-                  onClick={()=>navigate(`/customers/${customer.id}`)}>View</button>
-                <button 
-                  className="customer-edit-button"
-                  onClick={()=>navigate(`/customers/${customer.id}/edit`)}>Edit</button>
-                <button 
-                  className="customer-delete-button"
-                  onClick={()=>{handleDelete(customer.id)}}>Delete</button>
-              </td>
-              </div>
-            </tr>
-          ))
-          )
-          }
-        </tbody>
-      </table>
-      </div>
-    </div>
-  );
+                                            <button
+                                                className="customer-delete-button"
+                                                onClick={() => handleDelete(customer.id)}
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))
+                        )}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
 }
 
 export default CustomerPage;

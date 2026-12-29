@@ -187,3 +187,57 @@
         font-size: 24px;
     }
 }
+
+
+.demo-login-section {
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.demo-login-heading {
+    text-align: center;
+    font-size: 13px;
+    color: #777;
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+}
+
+.demo-employee-button,
+.demo-admin-button {
+    width: 100%;
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.demo-employee-button {
+    background: #ffffff;
+    color: #2563eb;
+    border: 1px solid #2563eb;
+}
+
+.demo-employee-button:hover {
+    background: #eff6ff;
+}
+
+.demo-admin-button {
+    background: #2563eb;
+    color: #ffffff;
+    border: 1px solid #2563eb;
+}
+
+.demo-admin-button:hover {
+    background: #1d4ed8;
+}
+
+.demo-employee-button:disabled,
+.demo-admin-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

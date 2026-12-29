@@ -13,6 +13,16 @@ export const refreshToken = async (refreshTokenValue) => {
     return response.data;
 };
 
+export const demoLoginAsEmployee = async () => {
+    const response = await api.post("/demo/login/EMPLOYEE");
+    return response.data;
+};
+
+export const demoLoginAsAdmin = async () => {
+    const response = await api.post("/demo/login/ADMIN");
+    return response.data;
+};
+
 export const logout = async () => {
     try{
      await api.post("/auth/logout");

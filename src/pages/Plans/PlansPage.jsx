@@ -1,89 +1,122 @@
 
-import { useState,useEffect } from "react";
+import { useState, useEffect } from "react";
 import { deletePlan, getPlans } from "../../services/planServices";
 import PlanForm from "./PlanForm";
+import Notification from "../../components/common/Notification";
+import useNotification from "../../hooks/useNotification";
 import "./PlansPage.css";
 
-function PlansPage(){
+function PlansPage() {
+    const [plans, setPlans] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [selectedPlan, setSelectedPlan] = useState(null);
 
-    const [plans,setPlans]= useState([]);
-    const [loading,setLoading]= useState(true);
-    const [error,setError]= useState(null);
-    const [selectedPlan,setSelectedPlan]= useState(null);
+    const role = localStorage.getItem("role");
 
-    useEffect(()=>{
+    const {
+        notification,
+        showNotification,
+        closeNotification
+    } = useNotification();
+
+    useEffect(() => {
         fetchPlans();
-    },[]);
+    }, []);
 
-    const fetchPlans = async ()=>{
-        try{
-            
+    const fetchPlans = async () => {
+        try {
             setLoading(true);
-            const data= await getPlans();
+            const data = await getPlans();
             setPlans(data);
-            console.log(data);
-
-        }catch(error){
+        } catch (error) {
             console.error(error);
             setError("Failed to load Plans");
-            
-        } finally{
+        } finally {
             setLoading(false);
         }
-    }
+    };
 
-    const handleDelete = async (id)=>{
-        const confirmed= window.confirm("Are you sure you want to delete this plan?");
+    const isEmployee = role === "EMPLOYEE";
 
-        if(!confirmed){
-            return;
+    const handleRestrictedAction = () => {
+        if (isEmployee) {
+            showNotification(
+                "Employee not authorized to perform this action."
+            );
+            return true;
         }
 
-        try{
+        return false;
+    };
+
+    const handleDelete = async (id) => {
+        if (handleRestrictedAction()) return;
+
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this plan?"
+        );
+
+        if (!confirmed) return;
+
+        try {
             await deletePlan(id);
             fetchPlans();
-        } catch(error){
+        } catch (error) {
             console.error(error);
         }
+    };
+
+    if (loading) {
+        return <p>Loading Plans...</p>;
     }
 
+    if (error) {
+        return <p>{error}</p>;
+    }
 
-        if(loading){
-            return <p>Loading Plans...</p>;
-        }
-        if(error){
-            return <p>{error}</p>;
-        }
+    return (
+        <div className="plans-page">
 
-        return(
-            <div className="plans-page">
-                <h1>Plans</h1>
-                <button 
-                    className="add-plan-button"
-                    onClick={()=> setSelectedPlan("new")}>
-                    + Add Plan
-                </button>
-                { selectedPlan && (
-                    <PlanForm
-                        plan={selectedPlan==="new" ? null: selectedPlan}
-                        onSuccess={()=>{
-                            setSelectedPlan(null);
-                            fetchPlans();
-                        }}
-                    />
+            <Notification
+                message={notification?.message}
+                type={notification?.type}
+                onClose={closeNotification}
+            />
 
-                )}
+            <h1>Plans</h1>
 
-                <div className="plans-grid">
-                    {plans.map((plan)=>(
-                        <div className="plan-card"
-                            key={plan.id}> 
+            <button
+                className="add-plan-button"
+                onClick={() => {
+                    if (handleRestrictedAction()) return;
+                    setSelectedPlan("new");
+                }}
+            >
+                + Add Plan
+            </button>
+
+            {selectedPlan && (
+                <PlanForm
+                    plan={selectedPlan === "new" ? null : selectedPlan}
+                    onSuccess={() => {
+                        setSelectedPlan(null);
+                        fetchPlans();
+                    }}
+                />
+            )}
+
+            <div className="plans-grid">
+                {plans.map((plan) => (
+                    <div className="plan-card" key={plan.id}>
 
                         <h2>{plan.planName}</h2>
+
                         <p className="plan-price">
                             ₹{plan.price}
                             <span>/month</span>
                         </p>
+
                         <div className="plan-info">
                             <p>
                                 Speed: <strong>{plan.speedMbps} Mbps</strong>
@@ -103,10 +136,14 @@ function PlansPage(){
                                 {plan.planStatus}
                             </span>
                         </div>
+
                         <div className="plan-actions">
                             <button
                                 className="edit-plan-button"
-                                onClick={() => setSelectedPlan(plan)}
+                                onClick={() => {
+                                    if (handleRestrictedAction()) return;
+                                    setSelectedPlan(plan);
+                                }}
                             >
                                 Edit
                             </button>
@@ -119,18 +156,12 @@ function PlansPage(){
                             </button>
                         </div>
 
-                        </div>
-                    ))}
-
-                </div>
-
+                    </div>
+                ))}
             </div>
 
-        );
-
-
-
-
+        </div>
+    );
 }
 
 export default PlansPage;

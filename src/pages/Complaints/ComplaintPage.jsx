@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import {
   deleteComplaint,
@@ -8,9 +9,14 @@ import {
 } from "../../services/complaintServices";
 import ComplaintForm from "./ComplaintForm";
 import { getEmployees } from "../../services/employeeService";
+import Notification from "../../components/common/Notification";
+import useNotification from "../../hooks/useNotification";
 import "./ComplaintPage.css";
 
 function ComplaintPage() {
+  const role = localStorage.getItem("role");
+  const isEmployee = role === "EMPLOYEE";
+
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,6 +25,12 @@ function ComplaintPage() {
   const [employees, setEmployees] = useState([]);
   const [counts, setCounts] = useState({});
 
+  const {
+    notification,
+    showNotification,
+    closeNotification,
+  } = useNotification();
+
   useEffect(() => {
     fetchComplaints();
   }, []);
@@ -26,14 +38,20 @@ function ComplaintPage() {
   const fetchComplaints = async () => {
     try {
       setLoading(true);
+      setError(null);
+
+      // Backend must return only assigned complaints for EMPLOYEE.
       const complaintData = await getComplaints();
       setComplaints(complaintData);
 
-      const employeeData = await getEmployees();
-      setEmployees(employeeData);
+      // Only Admin needs employee assignment and dashboard data.
+      if (!isEmployee) {
+        const employeeData = await getEmployees();
+        setEmployees(employeeData);
 
-      const dashboardData = await getComplaintDashboardCounts();
-      setCounts(dashboardData);
+        const dashboardData = await getComplaintDashboardCounts();
+        setCounts(dashboardData);
+      }
     } catch (error) {
       console.error(error);
       setError("Failed to load complaints");
@@ -43,18 +61,22 @@ function ComplaintPage() {
   };
 
   const handleDelete = async (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this complaint?",
-    );
-
-    if (!confirmed) {
+    if (isEmployee) {
+      showNotification("Employee not authorized to perform this action.");
       return;
     }
 
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this complaint?"
+    );
+
+    if (!confirmed) return;
+
     try {
       await deleteComplaint(id);
+
       setComplaints((previous) =>
-        previous.filter((complaint) => complaint.id !== id),
+        previous.filter((complaint) => complaint.id !== id)
       );
 
       const dashboardData = await getComplaintDashboardCounts();
@@ -73,11 +95,14 @@ function ComplaintPage() {
 
       setComplaints((previous) =>
         previous.map((complaint) =>
-          complaint.id === id ? updatedComplaint : complaint,
-        ),
+          complaint.id === id ? updatedComplaint : complaint
+        )
       );
-      const dashboardData = await getComplaintDashboardCounts();
-      setCounts(dashboardData);
+
+      if (!isEmployee) {
+        const dashboardData = await getComplaintDashboardCounts();
+        setCounts(dashboardData);
+      }
     } catch (error) {
       console.error(error);
       alert("Failed to update complaint status");
@@ -85,24 +110,34 @@ function ComplaintPage() {
   };
 
   const handleAssignEmployee = async (id, employeeId) => {
+    if (isEmployee) {
+      showNotification("Employee not authorized to perform this action.");
+      return;
+    }
+
     try {
-      const updateComplaint = await assignEmployee(id, Number(employeeId));
+      const updatedComplaint = await assignEmployee(
+        id,
+        Number(employeeId)
+      );
 
       setComplaints((previous) =>
         previous.map((complaint) =>
-          complaint.id === id ? updateComplaint : complaint,
-        ),
+          complaint.id === id ? updatedComplaint : complaint
+        )
       );
     } catch (error) {
       console.error(error);
-      alert("Failed to assign employee ");
+      alert("Failed to assign employee");
     }
   };
 
   const filteredComplaints =
     statusFilter === "ALL"
       ? complaints
-      : complaints.filter((complaint) => complaint.status == statusFilter);
+      : complaints.filter(
+          (complaint) => complaint.status === statusFilter
+        );
 
   if (loading) {
     return <p>Loading Complaints....</p>;
@@ -114,46 +149,58 @@ function ComplaintPage() {
 
   return (
     <div className="complaint-page">
+      <Notification
+        message={notification?.message}
+        type={notification?.type}
+        onClose={closeNotification}
+      />
+
       <h1>Complaints</h1>
-      <p> Manage customer complaint and support issues</p>
+      <p>Manage customer complaint and support issues</p>
 
-      <button
-        className="create-complaint-button"
-        onClick={() => setShowForm(!showForm)}
-      >
-        {showForm ? "Close Form" : "+ Create Complaint"}
-      </button>
+      {!isEmployee && (
+        <>
+          <button
+            className="create-complaint-button"
+            onClick={() => setShowForm(!showForm)}
+          >
+            {showForm ? "Close Form" : "+ Create Complaint"}
+          </button>
 
-      {showForm && (
-        <ComplaintForm
-          onSuccess={() => {
-            setShowForm(false);
-            fetchComplaints();
-          }}
-        />
+          {showForm && (
+            <ComplaintForm
+              onSuccess={() => {
+                setShowForm(false);
+                fetchComplaints();
+              }}
+            />
+          )}
+        </>
       )}
 
-      <div className="complaint-summary">
-        <div className="complaint-summary-card">
-          <h3>Current Complaints</h3>
-          <p>{(counts.open ?? 0) + (counts.inProgress ?? 0)}</p>
-        </div>
+      {!isEmployee && (
+        <div className="complaint-summary">
+          <div className="complaint-summary-card">
+            <h3>Current Complaints</h3>
+            <p>{(counts.open ?? 0) + (counts.inProgress ?? 0)}</p>
+          </div>
 
-        <div>
-          <h3>Open</h3>
-          <p>{counts.open ?? 0}</p>
-        </div>
+          <div>
+            <h3>Open</h3>
+            <p>{counts.open ?? 0}</p>
+          </div>
 
-        <div>
-          <h3>In Progress</h3>
-          <p>{counts.inProgress ?? 0}</p>
-        </div>
+          <div>
+            <h3>In Progress</h3>
+            <p>{counts.inProgress ?? 0}</p>
+          </div>
 
-        <div>
-          <h3>Resolved</h3>
-          <p>{counts.resolved ?? 0}</p>
+          <div>
+            <h3>Resolved</h3>
+            <p>{counts.resolved ?? 0}</p>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="complaint-filter">
         <label>Status: </label>
@@ -163,6 +210,7 @@ function ComplaintPage() {
         >
           <option value="ALL">All</option>
           <option value="OPEN">Open</option>
+          <option value="ASSIGNED">Assigned</option>
           <option value="IN_PROGRESS">In Progress</option>
           <option value="RESOLVED">Resolved</option>
           <option value="CLOSED">Closed</option>
@@ -180,53 +228,71 @@ function ComplaintPage() {
               <th>Assigned Employee</th>
               <th>Status</th>
               <th>Created At</th>
-              <th>Actions</th>
+              {!isEmployee && <th>Actions</th>}
             </tr>
           </thead>
 
           <tbody>
             {filteredComplaints.length === 0 ? (
               <tr>
-                <td colSpan="8" className="complaint-empty">No Complaints found.</td>
+                <td
+                  colSpan={isEmployee ? 7 : 8}
+                  className="complaint-empty"
+                >
+                  No Complaints found.
+                </td>
               </tr>
             ) : (
               filteredComplaints.map((complaint) => (
                 <tr key={complaint.id}>
-                    <td>#{complaint.id}</td>
-                    <td>{complaint.customerName}</td>
-                    <td>{complaint.title}</td>
-                    <td>
-                        <span
-                            className={`complaint-priority priority-${complaint.priority.toLowerCase()}`}
-                        >
-                            {complaint.priority}
-                        </span>
-                    </td>
-                    <td>
-                    <select
-                      value={complaint.assignedEmployeeId || ""}
-                      onChange={(event) =>
-                        handleAssignEmployee(complaint.id, event.target.value)
-                      }
-                    >
-                      {!complaint.assignedEmployeeId && (
-                        <option value="" disabled>
-                          Unassigned
-                        </option>
-                      )}
+                  <td>#{complaint.id}</td>
+                  <td>{complaint.customerName}</td>
+                  <td>{complaint.title}</td>
 
-                      {employees.map((employee) => (
-                        <option key={employee.id} value={employee.id}>
-                          {employee.name}
-                        </option>
-                      ))}
-                    </select>
+                  <td>
+                    <span
+                      className={`complaint-priority priority-${complaint.priority.toLowerCase()}`}
+                    >
+                      {complaint.priority}
+                    </span>
                   </td>
+
+                  <td>
+                    {isEmployee ? (
+                      complaint.assignedEmployeeName || "Assigned to you"
+                    ) : (
+                      <select
+                        value={complaint.assignedEmployeeId || ""}
+                        onChange={(event) =>
+                          handleAssignEmployee(
+                            complaint.id,
+                            event.target.value
+                          )
+                        }
+                      >
+                        {!complaint.assignedEmployeeId && (
+                          <option value="" disabled>
+                            Unassigned
+                          </option>
+                        )}
+
+                        {employees.map((employee) => (
+                          <option key={employee.id} value={employee.id}>
+                            {employee.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </td>
+
                   <td>
                     <select
                       value={complaint.status}
                       onChange={(event) =>
-                        handleStatusChange(complaint.id, event.target.value)
+                        handleStatusChange(
+                          complaint.id,
+                          event.target.value
+                        )
                       }
                     >
                       {complaint.assignedEmployeeId ? (
@@ -242,13 +308,21 @@ function ComplaintPage() {
                       )}
                     </select>
                   </td>
-                  <td>{new Date(complaint.createdAt).toLocaleDateString()}</td>
+
                   <td>
-                    <button className="delete-complaint-button"
-                        onClick={() => handleDelete(complaint.id)}>
-                      Delete
-                    </button>
+                    {new Date(complaint.createdAt).toLocaleDateString()}
                   </td>
+
+                  {!isEmployee && (
+                    <td>
+                      <button
+                        className="delete-complaint-button"
+                        onClick={() => handleDelete(complaint.id)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))
             )}
