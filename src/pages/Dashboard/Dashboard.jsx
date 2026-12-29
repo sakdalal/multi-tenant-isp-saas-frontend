@@ -63,7 +63,7 @@ function Dashboard() {
 
           <KPICard
             title="Open Complaints"
-            value={dashboardData.openComplaints?.OPEN || 0}
+            value={dashboardData.openComplaints || 0}
           />
         </div>
 

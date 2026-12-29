@@ -1,116 +1,187 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { login } from "../../services/authService";
+
+import {
+    login,
+    demoLoginAsEmployee,
+    demoLoginAsAdmin
+} from "../../services/authService";
+
 import "./LoginPage.css";
 
-function LoginPage(){
+function LoginPage() {
 
-    const navigate= useNavigate();
+    const navigate = useNavigate();
 
-    const[email,setEmail]= useState("");
-    const[password,setPassword]=useState("");
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
 
-    const[loading,setLoading]=useState(false);
-    const[error,setError]=useState(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
 
-    const handleSubmit= async(event)=>{
+    const saveLoginSession = (data) => {
+
+        localStorage.setItem("accessToken", data.accessToken);
+        localStorage.setItem("refreshToken", data.refreshToken);
+        localStorage.setItem("companyId", data.companyId);
+        localStorage.setItem("role", data.role);
+
+        navigate("/dashboard");
+    };
+
+    const handleSubmit = async (event) => {
+
         event.preventDefault();
+
         setLoading(true);
         setError(null);
 
-        try{
+        try {
 
-            const data= await login(email,password);
-            localStorage.setItem(
-                "accessToken",
-                data.accessToken
-            );
+            const data = await login(email, password);
 
-            localStorage.setItem(
-                "refreshToken",
-                data.refreshToken
-            );
+            saveLoginSession(data);
 
-            localStorage.setItem(
-                "companyId",
-                data.companyId
-            );
+        } catch (error) {
 
-            localStorage.setItem(
-                "role",
-                data.role
-            );
-
-            navigate("/dashboard");
-
-        }catch(error){
             console.error(error);
+
             setError(
                 error.response?.data?.message ||
                 "Invalid email or password"
             );
-        }finally{
+
+        } finally {
+
             setLoading(false);
         }
-    }
+    };
 
+    const handleDemoLogin = async (role) => {
 
-    return(
+        setLoading(true);
+        setError(null);
+
+        try {
+
+            const data = role === "ADMIN"
+                ? await demoLoginAsAdmin()
+                : await demoLoginAsEmployee();
+
+            saveLoginSession(data);
+
+        } catch (error) {
+
+            console.error(error);
+
+            setError(
+                error.response?.data?.message ||
+                `Unable to login as ${role}. Please try again.`
+            );
+
+        } finally {
+
+            setLoading(false);
+        }
+    };
+
+    return (
 
         <div className="login-page">
+
             <div className="login-card">
+
                 <div className="login-header">
                     <h1>Isp SaaS</h1>
                     <p>Sign in to your account</p>
                 </div>
 
-            {error && (
-                <div className="login-error">
-                    {error}
-                </div>
-            )}
-            
-            <form 
-                className="login-form"
-            onSubmit={handleSubmit}>
+                {error && (
+                    <div className="login-error">
+                        {error}
+                    </div>
+                )}
 
-                <div className="login-form-group">
-                    <label>Email</label>
-                    <input
-                        type="email"
-                        value={email}
-                        onChange={(e) =>
-                            setEmail(e.target.value)
-                        }
-                        required
-                    />
-                </div>
-
-                 <div className="login-form-group">
-                    <label>Password</label>
-                    <input
-                        type="password"
-                        value={password}
-                        onChange={(e) =>
-                            setPassword(e.target.value)
-                        }
-                        required
-                    />
-                </div>
-
-                <button
-                    className="login-button"
-                    type="submit"
-                    disabled={loading}
+                <form
+                    className="login-form"
+                    onSubmit={handleSubmit}
                 >
-                    {loading ? "Logging in..." : "Login"}
-                </button>
 
-            </form>
+                    <div className="login-form-group">
+
+                        <label>Email</label>
+
+                        <input
+                            type="email"
+                            value={email}
+                            onChange={(e) =>
+                                setEmail(e.target.value)
+                            }
+                            required
+                        />
+
+                    </div>
+
+                    <div className="login-form-group">
+
+                        <label>Password</label>
+
+                        <input
+                            type="password"
+                            value={password}
+                            onChange={(e) =>
+                                setPassword(e.target.value)
+                            }
+                            required
+                        />
+
+                    </div>
+
+                    <button
+                        className="login-button"
+                        type="submit"
+                        disabled={loading}
+                    >
+                        {loading ? "Please wait..." : "Login"}
+                    </button>
+
+                </form>
+
+                <div className="demo-login-section">
+
+                    <p className="demo-login-heading">
+                        OR TRY THE DEMO
+                    </p>
+
+                    <button
+                        type="button"
+                        className="demo-employee-button"
+                        onClick={() => handleDemoLogin("EMPLOYEE")}
+                        disabled={loading}
+                    >
+                        {loading
+                            ? "Please wait..."
+                            : "Login as Employee"}
+                    </button>
+
+                    <button
+                        type="button"
+                        className="demo-admin-button"
+                        onClick={() => handleDemoLogin("ADMIN")}
+                        disabled={loading}
+                    >
+                        {loading
+                            ? "Please wait..."
+                            : "Login as Admin"}
+                    </button>
+
+                </div>
+
             </div>
+
         </div>
     );
-
 }
 
 export default LoginPage;
